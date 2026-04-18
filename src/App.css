@@ -5,10 +5,25 @@
   font-family: sans-serif;
 }
 
-/* Specifically no image dimensions to ensure layout shift */
-img {
-  max-width: 100%;
+/* Prevent Layout Shifts (CLS) */
+.hero-container {
+  width: 100%;
+  max-width: 800px;
+  height: 200px; /* Pre-allocate space for image */
+  background-color: #f0f0f0;
+  margin-bottom: 20px;
+  overflow: hidden;
+}
+
+.hero-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
+}
+
+.article-list-container {
+  border: 1px solid #ddd;
 }
 
 .controls {
