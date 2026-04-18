@@ -17,7 +17,7 @@ const dateFormatter = new Intl.DateTimeFormat('en-US', {
 // 3. React.memo to completely bypass re-renders if props haven't altered.
 const ArticleItem = React.memo(({ article, style, onOpenModal }) => {
   return (
-    <div style={style} className="article-item-wrapper">
+    <div style={style} className="article-item-wrapper" data-testid="article-item">
       <div className="article-item">
         <h2><a href={article.url} target="_blank" rel="noreferrer">{article.title}</a></h2>
         <p>Score: {article.score} | By: {article.by}</p>
@@ -102,7 +102,10 @@ function App() {
         <picture>
           <source srcSet="https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&fm=webp&q=80&w=800" type="image/webp" />
           <img 
-            src="https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&q=80&w=800" 
+            data-testid="hero-image"
+            src="https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&q=80&w=800"
+            srcSet="https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&q=80&w=400 400w, https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&q=80&w=800 800w"
+            sizes="(max-width: 600px) 400px, 800px"
             alt="News Hero Optimized via Unsplash" 
             width="800"
             height="200"
@@ -131,6 +134,7 @@ function App() {
           ref={parentRef} 
           className="article-list-container" 
           style={{ height: '600px', overflow: 'auto' }}
+          data-testid="article-list"
         >
           <div
             style={{
