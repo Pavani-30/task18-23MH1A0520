@@ -1,18 +1,28 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef, Suspense } from 'react';
 import { useDebounce } from 'use-debounce';
-import * as ReactWindow from 'react-window';
-const List = ReactWindow.FixedSizeList;
+import { useVirtualizer } from '@tanstack/react-virtual';
+import sortBy from 'lodash/sortBy';
+
 import './App.css';
 
-// 1. Memoized child component to prevent unnecessary re-renders of list items (Fixes INP issues)
-const ArticleItem = React.memo(({ article, style }) => {
+// 1. Code Splitting: Lazy load the modal component
+const LazyModal = React.lazy(() => import('./LazyModal'));
+
+// 2. Date Formatter Instance outside render to save extremely expensive instantiation overhead
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit'
+});
+
+// 3. React.memo to completely bypass re-renders if props haven't altered.
+const ArticleItem = React.memo(({ article, style, onOpenModal }) => {
   return (
-    <div style={style}>
+    <div style={style} className="article-item-wrapper">
       <div className="article-item">
         <h2><a href={article.url} target="_blank" rel="noreferrer">{article.title}</a></h2>
         <p>Score: {article.score} | By: {article.by}</p>
-        {/* 2. Using the pre-computed date instead of re-computing every render */}
-        <p>Date: {article.formattedDate}</p>
+        <p>Date: {dateFormatter.format(new Date(article.time * 1000))}</p>
+        <button onClick={() => onOpenModal(`Full content for: ${article.title}`)}>Read Summary</button>
       </div>
     </div>
   );
@@ -22,9 +32,13 @@ function App() {
   const [articles, setArticles] = useState([]);
   const [filterText, setFilterText] = useState('');
   const [loading, setLoading] = useState(true);
+  const [modalData, setModalData] = useState({ isOpen: false, content: '' });
   
-  // 3. Debounce the filter text to prevent UI blocking during typing (Fixes INP)
+  // Debounce input to protect Main Thread interactions (INP)
   const [debouncedFilterText] = useDebounce(filterText, 300);
+
+  // TanStack Virtualizer parent reference
+  const parentRef = useRef();
 
   useEffect(() => {
     const fetchAllStories = async () => {
@@ -32,20 +46,12 @@ function App() {
         const response = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
         const storyIds = await response.json();
         
-        // 4. Fix Network Waterfall: Fetch all stories concurrently using Promise.all
+        // 4. Parallel Requests to demolish the Network Waterfall delay
         const top500Ids = storyIds.slice(0, 500);
         const storyPromises = top500Ids.map(id => fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then(res => res.json()));
         
         const rawStories = await Promise.all(storyPromises);
-        
-        // 5. Fix Expensive Rendering: Pre-compute expensive formatting operations once during data fetch
-        const processedStories = rawStories.filter(Boolean).map(article => ({
-          ...article,
-          formattedDate: new Date(article.time * 1000).toLocaleString('en-US', {
-            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-            hour: '2-digit', minute: '2-digit', second: '2-digit'
-          })
-        }));
+        const processedStories = rawStories.filter(Boolean);
 
         setArticles(processedStories);
       } catch (error) {
@@ -58,9 +64,9 @@ function App() {
   }, []);
 
   const handleSort = useCallback(() => {
-    // 6. Fix Inefficient Lodash Import: Use native high-performance array sorting instead
+    // 5. Cherry-picked Lodash method for reducing bundle size substantially
     setArticles(currentArticles => {
-      return [...currentArticles].sort((a, b) => b.score - a.score);
+      return sortBy(currentArticles, 'score').reverse();
     });
   }, []);
 
@@ -68,7 +74,11 @@ function App() {
     setFilterText(e.target.value);
   };
 
-  // 7. Memoize the filtered list so we don't recalculate it if filter hasn't changed
+  const handleOpenModal = useCallback((content) => {
+    setModalData({ isOpen: true, content });
+  }, []);
+
+  // Compute filtering asynchronously tied to debounced state
   const filteredArticles = useMemo(() => {
     if (!debouncedFilterText) return articles;
     const lowercasedFilter = debouncedFilterText.toLowerCase();
@@ -77,30 +87,29 @@ function App() {
     );
   }, [articles, debouncedFilterText]);
 
-  // Wrapper for Virtualized Row
-  const Row = useCallback(({ index, style }) => {
-    const article = filteredArticles[index];
-    // Add some padding adjustment for the style height
-    const adjustedStyle = {
-      ...style,
-      height: parseInt(style.height, 10) - 10, // Account for margin/padding between rows
-      marginBottom: '10px'
-    };
-    return <ArticleItem article={article} style={adjustedStyle} />;
-  }, [filteredArticles]);
+  // 6. TanStack List Virtualization
+  const rowVirtualizer = useVirtualizer({
+    count: filteredArticles.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 160,
+    overscan: 5,
+  });
 
   return (
     <div className="container">
-      {/* 8. Fix LCP & CLS: Defined explicit dimensions, requested optimized image size, and added prioritized fetching */}
+      {/* 7. LCP/CLS Fixes applied to Hero Image (explicit dimensions, optimized fetch, srcSet logic) */}
       <div className="hero-container">
-        <img 
-          src="https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&q=80&w=800" 
-          alt="News Hero Optimized" 
-          width="800"
-          height="200"
-          fetchpriority="high"
-          className="hero-image"
-        />
+        <picture>
+          <source srcSet="https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&fm=webp&q=80&w=800" type="image/webp" />
+          <img 
+            src="https://images.unsplash.com/photo-1504711434969-e33886168f5c?ixlib=rb-4.0.3&q=80&w=800" 
+            alt="News Hero Optimized via Unsplash" 
+            width="800"
+            height="200"
+            fetchpriority="high"
+            className="hero-image"
+          />
+        </picture>
       </div>
       
       <h1>HackerNews Top 500 (Optimized)</h1>
@@ -118,18 +127,45 @@ function App() {
       {loading ? (
         <div className="loading">Fetching data concurrently... Please wait.</div>
       ) : (
-        <div className="article-list-container">
-          {/* 9. Fix Slow List Rendering: Implement Windowing / Virtual List yielding incredible performance */}
-          <List
-            height={600}
-            itemCount={filteredArticles.length}
-            itemSize={130} // Render height per item
-            width="100%"
+        <div 
+          ref={parentRef} 
+          className="article-list-container" 
+          style={{ height: '600px', overflow: 'auto' }}
+        >
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              width: '100%',
+              position: 'relative',
+            }}
           >
-            {Row}
-          </List>
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => (
+              <ArticleItem 
+                key={virtualRow.index}
+                article={filteredArticles[virtualRow.index]} 
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: `${virtualRow.size}px`,
+                  transform: `translateY(${virtualRow.start}px)`,
+                }}
+                onOpenModal={handleOpenModal}
+              />
+            ))}
+          </div>
         </div>
       )}
+
+      {/* Code Splitting via React Suspense */}
+      <Suspense fallback={<div>Loading Modal Component...</div>}>
+        <LazyModal 
+          isOpen={modalData.isOpen} 
+          content={modalData.content} 
+          onClose={() => setModalData({ isOpen: false, content: '' })} 
+        />
+      </Suspense>
     </div>
   );
 }
