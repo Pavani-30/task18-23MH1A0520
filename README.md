@@ -1,16 +1,45 @@
-# React + Vite
+# High-Performance News Aggregator (React Core Web Vitals Exercise)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This project serves as a comprehensive case study in locating and fixing frontend performance debt utilizing modern React techniques. It is designed around Google's Core Web Vitals metrics, deliberately contrasting an unoptimized legacy configuration with a fully enhanced, high-performance web architecture pulling top stories from HackerNews.
 
-Currently, two official plugins are available:
+## Architecture Highlights
+- **Framework**: Vite + React
+- **Performance Tooling**: Chrome DevTools, Lighthouse, TanStack Virtual, `rollup-plugin-visualizer`.
+- **Target Metrics**: LCP (Largest Contentful Paint), CLS (Cumulative Layout Shift), AND INP (Interaction to Next Paint).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## How to explore the "Slow" Version (Phase 1)
+The `slow-version` branch features egregious, deliberate anti-patterns like consecutive network loops, full `lodash` dependency bloat, enormous un-constrained Hero images causing layout shift, and thousands of synchronous DOM node renderings.
 
-## React Compiler
+1. Switch into the intentionally sluggish branch:
+   ```bash
+   git checkout slow-version
+   ```
+2. Install standard dependencies:
+   ```bash
+   npm install
+   ```
+3. Run the development server and observe the layout shifts and input latency (filtering the list):
+   ```bash
+   npm run dev
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## How to explore the "Fast" Version (Phase 3)
+The `main` branch (and `fast-version` branch equivalent) exhibits peak performance logic: Promise.all parallel array network bursts, explicit CSS dimensions bounding pre-calculated WEBP layout spaces, heavily memoized logic trees, detached `Intl.DateTimeFormat` configurations, and DOM virtualization via `@tanstack/react-virtual`.
 
-## Expanding the ESLint configuration
+1. Ensure you are on the primary branch:
+   ```bash
+   git checkout main
+   ```
+2. Install the necessary optimization dependencies:
+   ```bash
+   npm install
+   ```
+3. Launch the fast build:
+   ```bash
+   npm run dev
+   ```
+   > You can also run `npm run build` to output the bundled `dist/` configuration, which automatically invokes a visualizer report confirming that `lodash` and component `Code Splitting` (lazy loading) drastically slashed file weights.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Audit Documentation
+
+Please refer to `PERFORMANCE.md` located in the root of the repository. It encompasses the exact, measured hypotheses and baseline-to-target tracking matrix recording how applying the optimization solutions improved Lighthouse metrics specifically.
