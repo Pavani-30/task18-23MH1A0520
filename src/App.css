@@ -1,0 +1,74 @@
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 20px;
+  font-family: sans-serif;
+}
+
+/* Specifically no image dimensions to ensure layout shift */
+img {
+  max-width: 100%;
+  display: block;
+}
+
+.controls {
+  margin-bottom: 20px;
+  display: flex;
+  gap: 10px;
+}
+
+.controls input {
+  flex-grow: 1;
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid #ccc;
+}
+
+.controls button {
+  padding: 10px 20px;
+  cursor: pointer;
+  background-color: #0066cc;
+  color: white;
+  border: none;
+}
+
+.controls button:hover {
+  background-color: #005bb5;
+}
+
+.loading {
+  font-size: 1.2rem;
+  color: #ff0000;
+  font-weight: bold;
+}
+
+.article-list {
+  list-style: none;
+  padding: 0;
+}
+
+.article-item {
+  border: 1px solid #ddd;
+  padding: 15px;
+  margin-bottom: 10px;
+  background: #fafafa;
+}
+
+.article-item h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+
+.article-item h2 a {
+  color: #333;
+  text-decoration: none;
+}
+
+.article-item h2 a:hover {
+  text-decoration: underline;
+}
+
+.article-item p {
+  margin: 5px 0 0 0;
+  color: #666;
+}
